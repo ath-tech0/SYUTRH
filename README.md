@@ -4,10 +4,10 @@ A standalone iOS workspace for iPhone and iPad (iOS 16 or later). It keeps the A
 
 ## What to test
 
-1. Launch into **Files** and import a text file, PDF or supported image from the Files picker (up to 25 MB per file).
+1. Launch into **Files** and import a text file, PDF or supported image from the Files picker (up to 25 MiB per file).
 2. Search for and preview the local copy. Delete it and confirm the original remains in Files.
 3. On **License**, verify an authorized test key. Test Remember and Forget; restart the app after remembering a key. The app verifies again with the server on startup rather than trusting an old activation. The local workspace is usable without a key.
-4. Verify a rejected key and an offline request both display an error and do not show an active license.
+4. Verify a rejected key, then disconnect and reconnect to test Retry saved key. Turn Remember off and verify: the previous key should be removed even when the request fails.
 
 Files are copied to the app's own Application Support directory and aren't sent to the license service. No cross-app modification, patching, private system APIs, or App Groups entitlement is included in this target. The legacy project is not built from this branch.
 

@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 
 @main
 struct ATHWorkspaceApp: App {
-    @StateObject private var license = LicenseModel()
+    @StateObject private var license = LicenseVault().model()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -17,6 +18,9 @@ struct ATHWorkspaceApp: App {
             }
             .tint(AppTheme.accent)
             .task { license.restore() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { license.refreshExpiry() }
+            }
         }
     }
 }
@@ -65,7 +69,7 @@ private struct WorkspaceScreen: View {
                     .textCase(nil)
                     .padding(.vertical, 8)
                 } footer: {
-                    Text("Choose a text file, PDF or image up to 25 MB. ATH Workspace works with a local copy and never changes the original.")
+                    Text("Choose a text file, PDF or image up to 25 MiB. ATH Workspace works with a local copy and never changes the original.")
                 }
                 Section("Your files") {
                     if visibleFiles.isEmpty {
@@ -162,6 +166,7 @@ private struct LicenseScreen: View {
                     case .active(let until):
                         Label("License active", systemImage: "checkmark.circle")
                         if let until { Text("Expires \(until.formatted(date: .abbreviated, time: .omitted))") }
+                    case .expired: Label("License expired", systemImage: "clock")
                     case .invalid: Label("License not active", systemImage: "exclamationmark.circle")
                     case .unavailable(let message): Text(message)
                     }
@@ -178,9 +183,12 @@ private struct LicenseScreen: View {
                         form.key = ""
                     }
                     .disabled(model.phase == .checking || form.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if model.hasSavedKey || model.storageMessage != nil {
+                        Button("Retry saved key") { model.retrySavedKey() }.disabled(model.phase == .checking)
+                    }
                     if model.hasSavedKey { Button("Forget saved key", role: .destructive) { model.forgetKey() } }
                 } header: { Text("Access key") } footer: {
-                    Text("Verification sends your access key and a random installation ID to the ATH license service. Your workspace files aren't sent. Basic local file tools work without an access key.")
+                    Text("Verification sends your access key and a random installation ID to the ATH license service. Turning Remember off and tapping Verify clears any previously saved key. Your workspace files aren't sent. Basic local file tools work without an access key.")
                 }
             }
             .navigationTitle("License")

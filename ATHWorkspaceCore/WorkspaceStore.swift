@@ -1,4 +1,7 @@
+import CoreGraphics
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 public struct WorkspaceStore: Sendable {
     public static let allowedExtensions: Set<String> = ["txt", "md", "json", "csv", "pdf", "png", "jpg", "jpeg", "heic"]
@@ -8,10 +11,11 @@ public struct WorkspaceStore: Sendable {
     private var fm: FileManager { .default }
 
     public enum StoreError: LocalizedError {
-        case unsupported, tooLarge, alreadyExists, invalidRoot, invalidFile
+        case unsupported, invalidContents, tooLarge, alreadyExists, invalidRoot, invalidFile
         public var errorDescription: String? {
             switch self {
             case .unsupported: return "Choose a text file, PDF, or supported image."
+            case .invalidContents: return "The file is damaged or its contents don’t match its file type."
             case .tooLarge: return "This file exceeds the workspace size limit."
             case .alreadyExists: return "A file with the same name already exists."
             case .invalidRoot: return "The local workspace isn't available."
@@ -53,7 +57,40 @@ public struct WorkspaceStore: Sendable {
             data.append(chunk)
         }
         guard data.count <= maximumBytes else { throw StoreError.tooLarge }
+        guard Self.matchesContents(data, extension: source.pathExtension.lowercased()) else { throw StoreError.invalidContents }
         try data.write(to: destination, options: [.withoutOverwriting, .completeFileProtection])
+    }
+
+    private static func matchesContents(_ data: Data, extension ext: String) -> Bool {
+        switch ext {
+        case "pdf":
+            guard data.starts(with: Data("%PDF-".utf8)), let provider = CGDataProvider(data: data as CFData),
+                  let document = CGPDFDocument(provider) else { return false }
+            return !document.isUnlocked || (document.numberOfPages > 0 && document.page(at: 1) != nil)
+        case "png", "jpg", "jpeg", "heic":
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let identifier = CGImageSourceGetType(source), let actualType = UTType(identifier as String),
+                  CGImageSourceGetCount(source) > 0,
+                  CGImageSourceGetStatus(source) == .statusComplete,
+                  CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return false }
+            let expected: UTType = ext == "png" ? .png : ext == "heic" ? .heic : .jpeg
+            return actualType.conforms(to: expected)
+        case "json":
+            return (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil
+        case "txt", "md", "csv":
+            // CSV dialects vary; verify the bytes are text without enforcing a particular delimiter.
+            let encoding: String.Encoding = data.starts(with: [0xff, 0xfe, 0, 0]) || data.starts(with: [0, 0, 0xfe, 0xff]) ? .utf32
+                : data.starts(with: [0xff, 0xfe]) || data.starts(with: [0xfe, 0xff]) ? .utf16 : .utf8
+            guard let text = String(data: data, encoding: encoding) else { return false }
+            return !text.unicodeScalars.contains { scalar in
+                switch scalar.value {
+                case 0x09, 0x0a, 0x0c, 0x0d: return false
+                case 0x00...0x1f, 0x7f...0x9f: return true
+                default: return false
+                }
+            }
+        default: return false
+        }
     }
 
     public func remove(named name: String) throws {
