@@ -1,21 +1,25 @@
-# HYperRegedit / 3106
+# ATH Workspace
 
-This archive contains the Xcode project, SwiftUI views, services, assets, patch packages, and native support files.
+A standalone iOS workspace for iPhone and iPad (iOS 16 or later). It keeps the ATH visual theme, license verification, and local file tools. Open `ATHWorkspace.xcodeproj` and use the shared `ATHWorkspace` scheme. There are no external Swift packages or third-party SDKs.
 
-## Structure
+## What to test
 
-- `ThreeOneOSFive/views`: SwiftUI screens and design system.
-- `ThreeOneOSFive/helpers`: storage, file operations, patch packages, activation, and app services.
-- `ThreeOneOSFive/Patches`: bundled patch packages.
-- `ThreeOneOSFive/exploit` and `ThreeOneOSFive/kexploit`: original native support files included in the source archive.
-- `ThreeOneOSFive.xcodeproj`: Xcode project.
+1. Launch into **Files** and import a text file, PDF or supported image from the Files picker (up to 25 MB per file).
+2. Search for and preview the local copy. Delete it and confirm the original remains in Files.
+3. On **License**, verify an authorized test key. Test Remember and Forget; restart the app after remembering a key. The app verifies again with the server on startup rather than trusting an old activation. The local workspace is usable without a key.
+4. Verify a rejected key and an offline request both display an error and do not show an active license.
 
-## License activation
+Files are copied to the app's own Application Support directory and aren't sent to the license service. No cross-app modification, patching, private system APIs, or App Groups entitlement is included in this target. The legacy project is not built from this branch.
 
-The app now verifies keys through the Cloudflare Worker endpoint `/api/license/mobile-verify`. Set `LicenseServerURL` in `ThreeOneOSFive/Info.plist` to the deployed Worker URL before building. The Telegram bot and all API secrets remain server-side in Cloudflare Worker secrets.
+## Build and test
 
-See [API_INTEGRATION.md](API_INTEGRATION.md) for deployment and integration details.
+```sh
+swift test
+xcodebuild -project ATHWorkspace.xcodeproj -scheme ATHWorkspace \
+  -configuration Release -destination 'generic/platform=iOS' \
+  CODE_SIGNING_ALLOWED=NO build
+```
 
-## Build
+For distribution, use Xcode's Archive workflow and select the Apple team that owns `com.ath.workspace.ios`. Signing identities, profiles, and API keys are not stored in this repo. This app's intended first distribution is internal TestFlight only.
 
-Build on macOS with Xcode: `./build_unsigned.sh`, or use the included GitHub Actions workflow. The resulting IPA must be signed using an authorized deployment method before installation.
+See [license configuration](API_INTEGRATION.md).
